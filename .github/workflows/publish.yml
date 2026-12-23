@@ -1,0 +1,74 @@
+name: Publish
+
+# Checks each push to main (an export from the monorepo), then stages the version in package.json on
+# npm if it isn't there yet. It goes live once a maintainer approves it on npm, with 2FA.
+# npm trusts this file by name (trusted publishing), so there's no token to store: rename it only
+# along with the package's settings on npmjs.com.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  ci:
+    name: CI
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  # Its own job, so that the npm environment only asks for approval when there's a new version.
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      new: ${{ steps.npm.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for this version on npm
+        id: npm
+        run: |
+          spec=$(node -p 'const p = require("./package.json"); `${p.name}@${p.version}`')
+          if [ -n "$(npm view "$spec" version 2>/dev/null)" ]; then
+            echo "$spec is already on npm: nothing to publish."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$spec isn't on npm yet."
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    name: npm
+    needs: [ci, version]
+    if: github.ref == 'refs/heads/main' && needs.version.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      # No install first: the package has no build, and dependencies' scripts shouldn't run where
+      # they could publish.
+      - run: npm stage publish

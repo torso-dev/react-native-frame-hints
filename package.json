@@ -1,0 +1,78 @@
+{
+  "name": "@torso/react-native-frame-hints",
+  "version": "0.1.0",
+  "description": "Keeps React Native animations and live charts smooth on Android, using Android's Performance Hint API to keep the CPU fast enough for each frame",
+  "keywords": [
+    "120hz",
+    "adpf",
+    "android",
+    "animation",
+    "fps",
+    "frame-rate",
+    "performance",
+    "performance-hint",
+    "react-native",
+    "refresh-rate",
+    "turbomodule"
+  ],
+  "homepage": "https://github.com/torso-dev/react-native-frame-hints#readme",
+  "bugs": {
+    "url": "https://github.com/torso-dev/react-native-frame-hints/issues"
+  },
+  "license": "MIT",
+  "author": "Rhimic Ltd.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/torso-dev/react-native-frame-hints.git"
+  },
+  "files": [
+    "src",
+    "android/build.gradle",
+    "android/src/main",
+    "react-native.config.cjs"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "lint": "oxlint --deny-warnings",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@torso/oxfmt-config": "^0.1.0",
+    "@torso/oxlint-config": "^0.1.0",
+    "@torso/tsconfig": "^0.1.0",
+    "@types/react": "19.3.0",
+    "oxfmt": "0.78.0",
+    "oxlint": "1.93.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "typescript": "7.0.2"
+  },
+  "peerDependencies": {
+    "react": ">=19",
+    "react-native": ">=0.80"
+  },
+  "codegenConfig": {
+    "name": "TorsoFrameHintsSpec",
+    "type": "modules",
+    "jsSrcsDir": "src",
+    "outputDir": {
+      "android": "android/generated"
+    },
+    "android": {
+      "javaPackageName": "dev.torso.reactnativeframehints"
+    }
+  }
+}

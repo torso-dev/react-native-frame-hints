@@ -1,0 +1,71 @@
+name: CI
+
+# Runs in the public repository only: GitHub ignores workflows outside a repository's top level.
+on:
+  pull_request:
+  workflow_dispatch:
+  # Called by publish.yml, for pushes to main.
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  check:
+    name: Format, lint and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - run: npm install --no-audit --no-fund
+      - run: npm run fmt:check
+      - run: npm run lint
+      - run: npm run typecheck
+
+  # Installs the packed package in a new React Native app, so a file missing from the package
+  # fails here too, and compiles its Kotlin.
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Create an app with the package installed
+        run: |
+          mkdir -p "$RUNNER_TEMP/pack"
+          npm pack --pack-destination "$RUNNER_TEMP/pack"
+          version=$(node -p 'require("./package.json").devDependencies["react-native"]')
+          cd "$RUNNER_TEMP"
+          npx --yes @react-native-community/cli@20.2.0 init CheckApp --version "$version" \
+            --pm npm --skip-git-init --install-pods false
+          cd CheckApp
+          npm install --no-audit --no-fund "$RUNNER_TEMP"/pack/*.tgz
+
+      - name: Compile the library
+        run: |
+          cd "$RUNNER_TEMP/CheckApp/android"
+          ./gradlew --no-daemon :torso_react-native-frame-hints:assembleDebug
