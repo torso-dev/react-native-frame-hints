@@ -104,22 +104,38 @@ jobs:
       - name: Create the missing releases
         env:
           GH_TOKEN: ${{ github.token }}
+          STAGED: ${{ needs.publish.result == 'success' }}
         run: |
           name=$(node -p 'require("./package.json").name')
+          current=$(node -p 'require("./package.json").version')
           existing=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
           for version in $(sed -n 's/^## //p' CHANGELOG.md | sort -V); do
             if grep -qxF "v$version" <<< "$existing"; then
               continue
             fi
-            # The commit npm was given, or for a version published by hand, its first export.
-            commit=$(npm view "$name@$version" gitHead 2>/dev/null || true)
-            if [ -z "$commit" ] || ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
-              commit=$(git log --reverse --format='%H %s' |
-                awk -v subject="Release $version" 'substr($0, index($0, " ") + 1) == subject && !n++ { print $1 }')
-            fi
-            if [ -z "$commit" ]; then
-              echo "::warning::No commit found for $version."
-              continue
+            target=()
+            if ! git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+              # The commit npm was given: this one if this run staged it. For a version published
+              # by hand, its first export.
+              if [ "$STAGED" = true ] && [ "$version" = "$current" ]; then
+                commit=$GITHUB_SHA
+              else
+                commit=$(npm view "$name@$version" gitHead 2>/dev/null || true)
+              fi
+              if [ -z "$commit" ] || ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
+                commit=$(git log --reverse --format='%H %s' |
+                  awk -v subject="Release $version" 'substr($0, index($0, " ") + 1) == subject && !n++ { print $1 }')
+              fi
+              if [ -z "$commit" ]; then
+                echo "::warning::No commit found for $version."
+                continue
+              fi
+              # GitHub doesn't let a workflow tag a commit whose workflows differ from main's.
+              if ! git diff --quiet "$commit" HEAD -- .github/workflows; then
+                echo "::warning::Push the tag v$version at $commit, then run this again to make its release."
+                continue
+              fi
+              target=(--target "$commit")
             fi
             draft=--draft
             if [ -n "$(npm view "$name@$version" version 2>/dev/null)" ]; then
@@ -127,6 +143,6 @@ jobs:
             fi
             awk -v heading="## $version" '$0 == heading { on = 1; next } /^## / { on = 0 } on' \
               CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-            gh release create "v$version" $draft --target "$commit" --title "v$version" \
+            gh release create "v$version" $draft "${target[@]}" --title "v$version" \
               --notes-file "$RUNNER_TEMP/notes.md"
           done
