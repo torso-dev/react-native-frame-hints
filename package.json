@@ -1,6 +1,6 @@
 {
   "name": "@torso/react-native-frame-hints",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Keeps React Native animations and live charts smooth on Android, using Android's Performance Hint API to keep the CPU fast enough for each frame",
   "keywords": [
     "120hz",
